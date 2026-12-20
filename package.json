@@ -1,10 +1,10 @@
 {
-  "name": "courseLengthCalculator",
+  "name": "VideoLengthCalculator",
   "version": "1.2.0",
-  "description": "",
+  "description": "A CLI tool to calculate the total length of all the videos in a directory",
   "main": "lengthCalculator.js",
   "bin": {
-    "courselength": "lengthCalculator.js"
+    "videolength": "lengthCalculator.js"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

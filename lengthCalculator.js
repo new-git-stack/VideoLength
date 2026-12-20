@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { spawn }  from 'node:child_process'
+import { availableParallelism } from 'node:os'
 
 const VIDEO_EXTS = new Set(['.mp4', '.mkv', '.avi', '.mov', '.webm'])
 
@@ -26,33 +27,33 @@ async function collectVideos(dir) {
 
 function getDuration(file) {
     return new Promise((resolve, reject) => {
-    const ffprobe = spawn('ffprobe', [
-        '-v', 'error',
-        '-show_entries', 'format=duration',
-        '-of', 'default=noprint_wrappers=1:nokey=1',
-        file,
-    ])
+        const ffprobe = spawn('ffprobe', [
+            '-v', 'error',
+            '-show_entries', 'format=duration',
+            '-of', 'default=noprint_wrappers=1:nokey=1',
+            file,
+        ])
 
-    let output = ''
+        let output = ''
 
-    ffprobe.stdout.on('data', (chunk) => {
-        output += chunk.toString()
-    })
+        ffprobe.stdout.on('data', (chunk) => {
+            output += chunk.toString()
+        })
 
-    ffprobe.on('error', reject)
+        ffprobe.on('error', reject)
 
-    ffprobe.on('close', (code) => {
-        if (code !== 0 ) {
-            reject(new Error(`ffprobe exited with code ${code} for ${file}`))
-        } else {
-            const duration = parseFloat(output.trim())
-            if (Number.isNaN(duration)) {
-                reject(new Error(`No duration found for ${file}`))
+        ffprobe.on('close', (code) => {
+            if (code !== 0 ) {
+                reject(new Error(`ffprobe exited with code ${code} for ${file}`))
             } else {
-                resolve(duration)
+                const duration = parseFloat(output.trim())
+                if (Number.isNaN(duration)) {
+                    reject(new Error(`No duration found for ${file}`))
+                } else {
+                    resolve(duration)
+                }
             }
-        }
-    })
+        })
     })
 }
 
@@ -65,22 +66,38 @@ async function safeDuration(video) {
   }
 }
 
+async function getTotalDuration(videos, concurrency = 6) {
+  let next = 0
+  let total = 0
+  let done = 0
+
+  async function worker() {
+    while (next < videos.length) {
+      const video = videos[next]
+      next++
+      const duration = await safeDuration(video)
+      total += duration
+      done++
+      process.stdout.write(`\rProcessed ${done}/${videos.length}`)
+    }
+  }
+
+  const workerCount = Math.min(concurrency, videos.length)
+  await Promise.all(Array.from({ length: workerCount }, () => worker()))
+  console.log()
+
+  return total
+}
+
 
 const root = process.argv[2] ?? process.cwd()
 
 const videos = await collectVideos(root)
 console.log(`Found ${videos.length} videos`)
 
-const BATCH_SIZE = 6
-let totalSeconds = 0
-
-console.time('duration')
-for (let i = 0; i < videos.length; i += BATCH_SIZE) {
-  const batch = videos.slice(i, i + BATCH_SIZE)
-  const durations = await Promise.all(batch.map(safeDuration))
-  totalSeconds += durations.reduce((sum, d) => sum + d, 0)
-}
-console.timeEnd('duration')
+console.time('processing time')
+const totalSeconds = await getTotalDuration(videos, availableParallelism())
+console.timeEnd('processing time')
 
 const hours = Math.floor(totalSeconds / 3600)
 const minutes = Math.floor((totalSeconds % 3600) / 60)
