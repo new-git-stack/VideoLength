@@ -128,8 +128,17 @@ console.timeEnd('Processing time')
 
 if (skipped > 0) console.log(`Warning: ${skipped} file(s) skipped, total is incomplete`)
 
-const hours = Math.floor(totalSeconds / 3600)
+const days = Math.floor((totalSeconds / 3600) / 24)
+const hours = Math.floor(totalSeconds / 3600) % 24
 const minutes = Math.floor((totalSeconds % 3600) / 60)
 const seconds = Math.floor(totalSeconds % 60)
 
-console.log(`Total: ${hours}h ${minutes}m ${seconds}s`)
+if (days) {
+    console.log(`Total: ${days}d ${hours}h ${minutes}m ${seconds}s`)
+} else if (hours) {
+    console.log(`Total: ${hours}h ${minutes}m ${seconds}s`)
+} else if (minutes) {
+    console.log(`Total: ${minutes}m ${seconds}s`)
+} else {
+    console.log(`Total: ${seconds}s`)
+}
